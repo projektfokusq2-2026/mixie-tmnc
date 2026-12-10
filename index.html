@@ -1,0 +1,318 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIXIE – The Modern Nixie Clock</title><meta name="description" content="MIXIE: die Nixie-Uhr neu interpretiert. Transparente Ziffernscheiben, LED-Licht, ESP32-Intelligenz. Schulprojekt der BBS Meppen.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a2a6b'/%3E%3Crect x='8' y='7' width='16' height='18' rx='3' fill='none' stroke='%235ee7ff' stroke-width='2'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@200;300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--cy:#5ee7ff;--am:#ffb86b;--fg:#eaf2ff;--mu:#9db4d8;--bg1:#050e2b;--bg2:#0b2a6b}
+*{box-sizing:border-box}html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+body{margin:0;color:var(--fg);background:var(--bg1);font:300 16px/1.65 Sora,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(900px 600px at 15% 10%,#12409a66,transparent 60%),radial-gradient(800px 700px at 90% 80%,#0a6aa855,transparent 60%),linear-gradient(160deg,var(--bg2),var(--bg1) 70%)}
+.bg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:56px 56px;mask:radial-gradient(circle at 50% 30%,#000,transparent 75%)}
+#prog{position:fixed;top:0;left:0;height:2px;width:0;background:var(--cy);box-shadow:0 0 12px var(--cy);z-index:90}
+a{color:inherit}h1,h2,h3{font-weight:200;margin:0}h2{font-size:clamp(30px,5vw,54px);line-height:1.1;letter-spacing:-.01em}h3{font-weight:400;font-size:19px}
+section{padding:110px 6vw 40px;max-width:1280px;margin:0 auto}.eb{color:var(--cy);letter-spacing:.3em;font-size:11px;text-transform:uppercase;margin-bottom:14px}.lead{color:var(--mu);max-width:640px;font-size:18px}
+/* Liquid Glass */
+.g,.cd{position:relative;overflow:hidden;color:#fff;background:linear-gradient(135deg,#ffffff2b,#ffffff0a);backdrop-filter:blur(16px) saturate(1.7);-webkit-backdrop-filter:blur(16px) saturate(1.7);border:1px solid #7fe6ff80;box-shadow:inset 0 1px 0 #fff8,inset 0 -10px 20px #5ee7ff14,0 0 14px #28c8ff55,0 10px 28px #0006}
+.g{border-radius:999px;padding:11px 22px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;gap:8px;align-items:center;transition:transform .25s,box-shadow .25s}
+.g::after,.cd::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130px circle at var(--mx,50%) var(--my,0),#ffffff40,transparent 65%);opacity:0;transition:opacity .25s}
+.g:hover,.cd:hover{box-shadow:inset 0 1px 0 #fffa,inset 0 -10px 20px #5ee7ff22,0 0 26px #5ee7ffaa,0 12px 30px #0007}.g:hover::after,.cd:hover::after{opacity:1}.g:hover{transform:translateY(-2px)}.g:active{transform:scale(.96)}
+.g.on{background:linear-gradient(135deg,#5ee7ff55,#5ee7ff1a);border-color:#baf6ff}.g.sm{padding:7px 14px;font-size:13px}.g.pr{background:linear-gradient(135deg,#5ee7ff66,#1b6dff44)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:3px}
+.cd{border-radius:24px;padding:26px;transition:transform .35s}.cd:hover{transform:translateY(-4px)}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-top:40px}
+.rv{opacity:0;transform:translateY(34px);transition:opacity .9s,transform .9s cubic-bezier(.2,.7,.2,1)}.rv.in{opacity:1;transform:none}
+.chip{display:inline-block;font-size:11px;border:1px solid #5ee7ff80;color:var(--cy);border-radius:99px;padding:1px 10px;margin-top:10px}
+/* Leiste */
+#bar{position:fixed;z-index:80;top:14px;left:50%;transform:translateX(-50%);width:min(1180px,94vw);height:62px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 8px;background:linear-gradient(135deg,#ffffff24,#ffffff08);backdrop-filter:blur(18px) saturate(1.8);-webkit-backdrop-filter:blur(18px) saturate(1.8);border:1px solid #7fe6ff66;box-shadow:inset 0 1px 0 #fff7,0 0 22px #28c8ff44,0 12px 34px #0007}
+.logo{position:relative;display:flex;align-items:center;gap:10px;padding:8px 18px 8px 12px;border-radius:999px;text-decoration:none;font-weight:600;letter-spacing:.22em;overflow:hidden}
+.logo::before{content:"";position:absolute;inset:0;border-radius:999px;background:linear-gradient(135deg,#ffffff40,#5ee7ff22);border:1px solid var(--cy);box-shadow:0 0 18px var(--cy),inset 0 0 14px #5ee7ff55;transform:translateX(-105%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.logo:hover::before{transform:none}.logo>*{position:relative}.logo svg{width:28px;height:28px}
+#mini{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;padding:8px 16px;border-radius:16px;background:#030a1ecc;border:1px solid #5ee7ff88;box-shadow:0 0 16px #5ee7ff55;text-decoration:none;transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .4s;font:300 22px/1 Sora;color:var(--am);text-shadow:0 0 10px var(--am)}
+#mini:hover{transform:translate(-50%,-50%) scale(1.9) translateY(12px);box-shadow:0 0 34px var(--cy)}#mini i{opacity:.5;animation:bl 2s infinite}#mini small{font-size:7px;color:var(--cy);text-shadow:none;letter-spacing:.2em;position:absolute;bottom:-14px;left:0;right:0;text-align:center;opacity:0;transition:.3s}#mini:hover small{opacity:1}
+@keyframes bl{50%{opacity:.1}}
+.rt{display:flex;gap:8px;align-items:center}#cc{background:var(--cy);color:#002;border-radius:99px;padding:0 7px;font-size:12px;font-weight:600}
+#burger{width:46px;height:46px;padding:0;justify-content:center;flex-direction:column;gap:6px}#burger i{display:block;width:20px;height:2px;background:#fff;border-radius:2px;transition:.35s}
+body.mo #burger i:first-child{transform:translateY(4px) rotate(45deg)}body.mo #burger i:last-child{transform:translateY(-4px) rotate(-45deg)}
+@media(max-width:760px){#mini{position:static;transform:none;margin:0 auto;font-size:16px}#mini:hover{transform:scale(1.3)}#cartb span{display:none}.logo span{display:none}}
+/* Menü */
+#menu{position:fixed;inset:0;z-index:70;background:#030a1ee8;backdrop-filter:blur(26px);display:grid;place-content:center;padding:90px 7vw 30px;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s;overflow:auto}
+body.mo #menu{opacity:1;visibility:visible}#menu a{display:block;font-size:clamp(26px,4.6vw,46px);font-weight:200;text-decoration:none;padding:4px 0;opacity:0;transform:translateX(40px);transition:.5s;color:var(--fg)}
+#menu a b{font-size:12px;color:var(--cy);margin-right:14px;font-weight:400}#menu a:hover{color:var(--cy);text-shadow:0 0 22px var(--cy);padding-left:14px}body.mo #menu a{opacity:1;transform:none;transition-delay:calc(var(--n)*45ms)}
+#menu .col{columns:2 320px;column-gap:6vw}
+/* Hero */
+#start{min-height:100vh;display:grid;place-content:center;text-align:center;padding-top:130px}
+#hw{perspective:1000px;margin:34px 0 10px}#hc{display:inline-flex;gap:.12em;align-items:center;font-size:clamp(64px,15vw,180px);transform-style:preserve-3d;transition:transform .15s}
+.dg{position:relative;width:.62em;height:1.1em;transform-style:preserve-3d}.dg span{position:absolute;inset:0;display:grid;place-items:center;font-weight:200;color:var(--am);transform:translateZ(calc(var(--k)*-26px));opacity:calc(.14 + (1 - var(--k)/5)*.06);text-shadow:0 0 22px currentColor}.dg span:first-child{opacity:1;text-shadow:0 0 26px var(--am),0 0 70px #ff8a1f}
+.cl{display:flex;flex-direction:column;gap:.22em}.cl i{width:.07em;height:.07em;border-radius:50%;background:var(--am);box-shadow:0 0 20px var(--am);animation:bl 2s infinite}
+h1.big{font-size:clamp(26px,4.2vw,52px);letter-spacing:.34em;font-weight:200}.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+.sc{margin-top:46px;color:var(--mu);font-size:11px;letter-spacing:.3em}.sc::after{content:"";display:block;width:1px;height:46px;margin:12px auto 0;background:linear-gradient(var(--cy),transparent);animation:dn 2s infinite}@keyframes dn{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.st{display:flex;gap:30px;flex-wrap:wrap;margin-top:40px}.st b{display:block;font-size:44px;font-weight:200;color:var(--am);text-shadow:0 0 18px #ff8a1f88}.st span{color:var(--mu);font-size:13px}
+/* Konfigurator */
+#cfg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:18px;margin-top:34px}@media(max-width:900px){#cfg{grid-template-columns:1fr}}
+#vwc{position:relative;height:min(74vh,640px);min-height:380px;border-radius:28px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#103d8a88,#040c26cc);border:1px solid #7fe6ff66;box-shadow:0 0 40px #28c8ff33}
+#vwc canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}#info{position:absolute;left:14px;bottom:14px;max-width:280px;padding:12px 16px;border-radius:18px;font-size:13px;display:none}#info b{display:block;font-size:15px}#info small{color:var(--cy)}
+.lb{position:absolute;pointer-events:none;font-size:11px;white-space:nowrap;padding:2px 9px;border-radius:99px;background:#030a1ecc;border:1px solid var(--cy);transform:translate(14px,-26px);transition:opacity .4s}.lb::before{content:"";position:absolute;left:-14px;bottom:-8px;width:16px;height:1px;background:var(--cy);transform:rotate(45deg);transform-origin:right}
+#pn{padding:18px;display:flex;flex-direction:column;gap:14px;border-radius:28px}#pn h4{margin:0 0 6px;font-weight:400;font-size:12px;letter-spacing:.2em;color:var(--cy);text-transform:uppercase}.rw{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+#pn input[type=range]{width:100%;accent-color:var(--cy)}#pn select,#pn input[type=time],#pn input[type=number]{background:#ffffff14;border:1px solid #7fe6ff66;color:#fff;border-radius:12px;padding:6px 10px;font:inherit;font-size:13px}#pn option{color:#000}
+.sw{width:26px;height:26px;padding:0;border-radius:50%}.big2{font:200 22px Sora;color:var(--am)}
+/* Tabellen etc. */
+table{width:100%;border-collapse:collapse}td,th{padding:10px 6px;border-bottom:1px solid #ffffff1c;text-align:left;font-size:14px}th{color:var(--cy);font-weight:400;font-size:12px;letter-spacing:.15em}
+.tl{display:flex;gap:0;overflow-x:auto;margin-top:40px;padding-bottom:14px}.tl div{flex:1;min-width:130px;padding-top:26px;position:relative;font-size:13px;color:var(--mu)}.tl div::before{content:"";position:absolute;top:6px;left:0;right:0;height:1px;background:#ffffff33}.tl div::after{content:"";position:absolute;top:0;left:0;width:13px;height:13px;border-radius:50%;background:var(--bg1);border:1px solid var(--cy)}.tl .now::after{background:var(--cy);box-shadow:0 0 14px var(--cy)}.tl b{display:block;color:var(--fg);font-weight:400}
+.ph{aspect-ratio:4/3;border-radius:20px;border:1px dashed #7fe6ff77;display:grid;place-content:center;text-align:center;color:var(--mu);font-size:13px;background:#ffffff08;overflow:hidden}.ph img{width:100%;height:100%;object-fit:cover}
+.av{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:200;margin-bottom:16px;border:1px solid var(--cy);box-shadow:0 0 22px #5ee7ff66;background:linear-gradient(135deg,#5ee7ff44,#1b6dff22)}
+details{border-bottom:1px solid #ffffff22;padding:16px 0}summary{cursor:pointer;font-size:17px}details p{color:var(--mu);margin:10px 0 0}
+.doc{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:16px 20px;border-radius:20px;margin-top:10px;flex-wrap:wrap}.doc b{font-weight:400;word-break:break-all}.doc small{color:var(--mu)}
+footer{margin-top:90px;padding:40px 6vw;border-top:1px solid #ffffff1c;color:var(--mu);font-size:13px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+/* Glasscheiben hinter den Abschnitten */
+main{counter-reset:s 1}
+main>section:not(#start){position:relative;scroll-margin-top:96px;width:min(1240px,calc(100vw - 56px));max-width:none;margin:44px auto;padding:78px clamp(18px,4vw,56px) 54px;border-radius:36px;background:linear-gradient(160deg,#ffffff1c,#ffffff07 42%,#5ee7ff0a);backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);border:1px solid #7fe6ff55;box-shadow:inset 0 1px 0 #fff6,inset 0 -30px 60px #5ee7ff0a,0 0 34px #28c8ff22,0 30px 60px #0005,12px 12px 0 -2px #ffffff08,12px 12px 0 -1px #5ee7ff40,24px 24px 0 -4px #ffffff05,24px 24px 0 -3px #5ee7ff22}
+main>section:not(#start)::before{content:"";position:absolute;left:10%;right:10%;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--cy),transparent);box-shadow:0 0 18px var(--cy)}
+main>section:not(#start)::after{counter-increment:s;content:counter(s,decimal-leading-zero);position:absolute;top:26px;right:34px;font-size:12px;letter-spacing:.25em;color:var(--cy);opacity:.75}
+main>section.rv{transform:perspective(1400px) rotateX(6deg) translateY(60px) scale(.97);transform-origin:50% 0}main>section.rv.in{transform:none}
+/* Warenkorb */
+#cart{position:fixed;z-index:85;top:0;right:0;height:100%;width:min(420px,100vw);padding:90px 22px 22px;background:#040c26e8;backdrop-filter:blur(24px);border-left:1px solid #7fe6ff66;transform:translateX(105%);transition:transform .5s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;gap:12px;overflow:auto}body.co #cart{transform:none}
+.ci{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #ffffff22;font-size:14px}.ci small{color:var(--mu);display:block}.qty{display:flex;gap:6px;align-items:center;margin-top:6px}
+#cart input,#cart textarea{width:100%;background:#ffffff14;border:1px solid #7fe6ff66;border-radius:12px;color:#fff;padding:9px 12px;font:inherit;font-size:14px;margin-bottom:8px}
+.pr2{font:200 34px Sora;color:var(--am)}
+</style></head><body>
+<div id="prog"></div><div class="bg"></div>
+<header id="bar">
+<a class="logo" href="#start" aria-label="MIXIE Startseite"><svg viewBox="0 0 32 32" fill="none" stroke="#5ee7ff" stroke-width="1.6"><rect x="3" y="9" width="12" height="15" rx="2.5" opacity=".4"/><rect x="8" y="6" width="12" height="15" rx="2.5" opacity=".7"/><rect x="13" y="3" width="12" height="15" rx="2.5"/><circle cx="19" cy="10.5" r="1.8" fill="#ffb86b" stroke="none"/></svg><span>MIXIE</span></a>
+<a id="mini" href="#konfigurator" aria-label="Zum Konfigurator"><b id="m0">0</b><b id="m1">0</b><i>:</i><b id="m2">0</b><b id="m3">0</b><small>KONFIGURATOR ÖFFNEN</small></a>
+<div class="rt"><button class="g sm" id="cartb" aria-label="Warenkorb">🛒<span>Warenkorb</span><b id="cc">0</b></button><button class="g" id="burger" aria-label="Menü"><i></i><i></i></button></div></header>
+<nav id="menu"><div class="col" id="mnu"></div></nav>
+<main>
+<section id="start"><div class="eb">The Modern Nixie Clock</div><h1 class="big">MIXIE</h1>
+<div id="hw"><div id="hc"></div></div><p class="lead" style="margin:0 auto">Classic glow. Modern intelligence. Die Faszination klassischer Nixie-Röhren, neu gebaut aus transparenten Scheiben, LED-Licht und einem ESP32.</p>
+<div class="cta"><a class="g pr" href="#konfigurator">Konfigurieren</a><a class="g" href="#shop">Vorbestellen · ab 149 €</a></div><div class="sc">SCROLLEN</div></section>
+<section id="idee"><div class="eb rv">Die Idee</div><h2 class="rv">Eine Uhr, die man nicht nur abliest.<br>Sondern betrachtet.</h2>
+<p class="lead rv" style="margin-top:22px">Nixie-Röhren sind selten, teuer und empfindlich. MIXIE übersetzt ihren Look in eine robuste Bauweise: Pro Ziffer ein Stapel klarer Plexiglasscheiben, jede mit einer eingravierten Zahl, von LEDs zum Leuchten gebracht. Dazu ein Display, ein Raumklima-Sensor und ein Mikrocontroller, der mitdenkt.</p>
+<div class="grid"><div class="cd rv"><h3>Einzigartiges Design</h3><p style="color:var(--mu)">Tiefe statt Fläche: Die Ziffern schweben hintereinander im Holzkörper.</p></div><div class="cd rv"><h3>Intelligente Funktionen</h3><p style="color:var(--mu)">Uhrzeit, Wetter, Raumklima, Timer und mehr, per WLAN und Taster.</p></div><div class="cd rv"><h3>Modular erweiterbar</h3><p style="color:var(--mu)">Der ESP32 ist die Basis für künftige Software- und Hardwaremodule.</p></div></div>
+<div class="st rv"><div><b data-n="4">0</b><span>Ziffernmodule</span></div><div><b data-n="40">0</b><span>Plexiglasscheiben</span></div><div><b data-n="3">0</b><span>Taster</span></div><div><b data-n="5">0</b><span>Volt, ein USB-C-Kabel</span></div></div></section>
+<section id="funktionen"><div class="eb rv">Funktionen</div><h2 class="rv">Mehr als eine Uhr.</h2><div class="grid" id="fn"></div></section>
+<section id="konfigurator"><div class="eb rv">Konfigurator</div><h2 class="rv">Bau dir deine MIXIE.</h2><p class="lead rv">Drehen, zoomen, zerlegen: Das 3D-Modell ist die komplette Uhr. Farbe, Holz und Licht ändern sich live, die Taster funktionieren wirklich.</p>
+<div id="cfg"><div id="vwc"><div id="info" class="cd"></div></div>
+<div id="pn" class="cd"><div class="big2" id="clk"></div><div style="color:var(--mu);font-size:12px" id="md"></div>
+<div><h4>Licht</h4><div class="rw" id="sw"><input type="color" id="cp" value="#ffb86b" aria-label="Eigene Farbe"></div><label>Helligkeit<input type="range" id="br" min="5" max="100" value="90"></label><div class="rw"><select id="fx" aria-label="Lichteffekt"><option value="steady">Dauerhaft</option><option value="pulse">Pulsierend</option><option value="cycle">Farbwechsel</option><option value="night">Nachtmodus</option></select><button class="g sm" id="slot">Ziffern-Durchlauf</button></div></div>
+<div><h4>Gehäuse &amp; Raum</h4><div class="rw"><select id="wd" aria-label="Holz"><option value="oak">Eiche</option><option value="wal">Nussbaum</option><option value="map">Ahorn</option><option value="blk">Esche schwarz</option></select></div><label>Raumlicht<input type="range" id="rl" min="0" max="100" value="70"></label></div>
+<div><h4>Zeit</h4><div class="rw"><button class="g sm" id="sys">Systemzeit</button><button class="g sm" id="pp">Pause</button><button class="g sm" data-s="1">×1</button><button class="g sm" data-s="10">×10</button><button class="g sm" data-s="60">×60</button></div><div class="rw"><input type="time" id="tin" aria-label="Zeit"><button class="g sm" id="tset">Setzen</button></div></div>
+<div><h4>Display &amp; Taster</h4><div class="big2" id="pg" style="font-size:15px"></div><div class="rw"><button class="g sm" data-b="0">‹ zurück</button><button class="g sm" data-b="1">OK</button><button class="g sm" data-b="2">weiter ›</button></div><div class="rw"><input type="number" id="tmm" min="0" max="99" value="5" style="width:64px" aria-label="Timer Minuten"><button class="g sm" id="tm">Timer setzen</button><button class="g sm" id="rs">Reset</button></div></div>
+<div><h4>Ansicht</h4><div class="rw"><button class="g sm" data-v="front">Vorne</button><button class="g sm" data-v="usb">USB-C</button><button class="g sm" data-v="top">Oben</button><button class="g sm" data-v="bottom">Unten</button></div><label>Explosionsansicht<input type="range" id="ex" min="0" max="100" value="0"></label><div class="rw"><button class="g sm" id="lid">Deckel</button><button class="g sm" id="lab">Beschriftung</button><button class="g sm" id="rot">Auto-Drehung</button><button class="g sm" id="shot">Foto</button></div></div>
+<button class="g pr" id="buy" style="justify-content:center">In den Warenkorb · 149,00 €</button></div></div></section>
+<section id="technik"><div class="eb rv">Technik &amp; Aufbau</div><h2 class="rv">Offen gebaut. Reparierbar gedacht.</h2><p class="lead rv">Ein verschraubter Deckel, steckbare Jumperkabel und handelsübliche Module: Jede Komponente lässt sich tauschen. Klicke im Konfigurator auf Bauteile oder zieh die Explosionsansicht auf.</p>
+<div class="cd rv" style="margin-top:36px"><table><tr><th>BAUTEIL</th><th>AUFGABE</th><th>STATUS</th></tr><tbody id="bom"></tbody></table></div></section>
+<section id="erweiterungen"><div class="eb rv">Erweiterungen &amp; Fahrplan</div><h2 class="rv">Die Basis wächst mit.</h2><div class="grid" id="mods"></div>
+<div class="tl rv" id="tl"></div></section>
+<section id="shop"><div class="eb rv">Shop</div><h2 class="rv">MIXIE vorbestellen.</h2><p class="lead rv">Konzeptpreis. Die Uhr befindet sich im Bau, die Fertigstellung ist für Mai 2027 geplant. Der Shop ist eine Demo: Es werden keine Bestellungen angenommen und keine Zahlungen verarbeitet.</p>
+<div class="grid" id="shp"></div></section>
+<section id="ueber-uns"><div class="eb rv">Über uns</div><h2 class="rv">Drei Köpfe. Eine Uhr.</h2><p class="lead rv">Wir sind ein Entwicklerteam vom Beruflichen Gymnasium Technik der BBS Meppen und bauen MIXIE im Rahmen unseres Ingenieurprojekts: Elektrotechnik, Informatik und 3D-Konstruktion in einem Gerät.</p><div class="grid" id="tm2"></div></section>
+<section id="nachhaltigkeit"><div class="eb rv">Nachhaltigkeit</div><h2 class="rv">Gebaut, um zu bleiben.</h2><div class="grid"><div class="cd rv"><h3>PLA statt Echtholz</h3><p style="color:var(--mu)">3D-gedrucktes Gehäuse mit Holz-Klebefolie.</p></div><div class="cd rv"><h3>Verschraubt</h3><p style="color:var(--mu)">Der Deckel öffnet sich, die Elektronik bleibt zugänglich.</p></div><div class="cd rv"><h3>Austauschbar</h3><p style="color:var(--mu)">Standardmodule und Steckverbindungen statt Lötklumpen.</p></div><div class="cd rv"><h3>Offener Code</h3><p style="color:var(--mu)">Dokumentierbarer Quellcode, erweiterbar über den ESP32.</p></div></div></section>
+<section id="galerie"><div class="eb rv">Galerie</div><h2 class="rv">Einblicke.</h2><p class="lead rv">Bilder legst du in <code>assets/</code> ab (galerie-1.jpg bis galerie-6.jpg). Bis dahin stehen hier Platzhalter.</p><div class="grid" id="gal"></div></section>
+<section id="archiv"><div class="eb rv">Projektarchiv</div><h2 class="rv">Dokumentation &amp; Nachweise.</h2><p class="lead rv">Wochenberichte, Präsentationen und Projektunterlagen. Neue Dateien einfach in den Ordner <code>dokumente/</code> des Repositorys legen, sie erscheinen hier automatisch.</p>
+<div class="rw rv" id="fl" style="display:flex;gap:8px;margin-top:26px"></div><div id="docs"></div></section>
+<section id="faq"><div class="eb rv">FAQ</div><h2 class="rv">Gut zu wissen.</h2><div class="rv" style="margin-top:30px" id="faql"></div></section>
+</main>
+<footer><span>© 2026 MIXIE · Schulprojekt der BBS Meppen</span><span>Prototyp in Entwicklung. Alle Preise und Termine sind Konzeptangaben.</span></footer>
+<aside id="cart"><h3 style="font-size:24px">Warenkorb</h3><div id="ci"></div><div class="pr2" id="tot"></div><div id="chk"></div></aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const CFG={folder:'dokumente',owner:'',repo:'',price:149};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],two=n=>String(n).padStart(2,'0'),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),eur=n=>n.toFixed(2).replace('.',',')+' €';
+// ---------- Inhalte ----------
+const NAV=['Start','Die Idee','Funktionen','Konfigurator','Technik & Aufbau','Erweiterungen','Shop','Über uns','Nachhaltigkeit','Galerie','Projektarchiv','FAQ'],IDS=['start','idee','funktionen','konfigurator','technik','erweiterungen','shop','ueber-uns','nachhaltigkeit','galerie','archiv','faq'];
+$('#mnu').innerHTML=NAV.map((n,i)=>`<a href="#${IDS[i]}" style="--n:${i}"><b>${two(i+1)}</b>${n}</a>`).join('');
+$('#fn').innerHTML=[['Live-Zeit','NTP-Synchronisation über WLAN, sekundengenau.','Software geplant'],['Wetter','Temperatur, Wind und Regenrisiko über Open-Meteo.','Software geplant'],['Raumklima','Der DHT22 misst Temperatur und Luftfeuchte im Raum.','Hardware geplant'],['Timer & Stoppuhr','Bedienung direkt über die drei Taster.','Software geplant'],['Kalender','Wochentag und Datum auf dem Display.','Software geplant'],['Einrichtung ohne Code','WLAN-Setup über WiFiManager im Browser.','Software geplant']].map(f=>`<div class="cd rv"><h3>${f[0]}</h3><p style="color:var(--mu)">${f[1]}</p><span class="chip">${f[2]}</span></div>`).join('');
+$('#bom').innerHTML=[['ESP32','Steuert LEDs, Display und WLAN','Geplant'],['WS2812B LEDs','Beleuchten die Ziffern einzeln','Geplant'],['Joy-IT 1,3″ IPS TFT','Zusatzinfos und Menü','Geplant'],['DHT22','Temperatur und Luftfeuchte','Geplant'],['3× Kurzhubtaster DTS-63K','Navigation','Geplant'],['Plexiglas 40×40×2 mm','Ziffernscheiben','Geplant'],['PLA-Gehäuse + Holzfolie','Körper und Optik','In Konstruktion'],['USB-C, 5 V','Stromversorgung','Geplant']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+$('#mods').innerHTML=[['Wetterstation','Software'],['Wechselkurse','Software, optional'],['Lautsprechermodul','Hardware, später'],['Kamera','Hardware, später'],['Weitere Sensoren','Hardware, später']].map(m=>`<div class="cd rv"><h3>${m[0]}</h3><span class="chip">${m[1]}</span></div>`).join('');
+$('#tl').innerHTML=[['Idee & Antrag','erledigt'],['Planung & Konstruktion','aktuell'],['Fertigung','geplant'],['Montage','geplant'],['Programmierung','geplant'],['Erprobung','geplant'],['Fertigstellung','21.05.2027']].map((t,i)=>`<div class="${i==1?'now':''}"><b>${t[0]}</b>${t[1]}</div>`).join('');
+$('#tm2').innerHTML=[['Adrian Les','AL'],['Samuel Sottek','SS'],['Henning Feldhaus','HF']].map(t=>`<div class="cd rv"><div class="av">${t[1]}</div><h3>${t[0]}</h3><p style="color:var(--mu)">Gründerteam · BBS Meppen</p></div>`).join('');
+$('#gal').innerHTML=[1,2,3,4,5,6].map(i=>`<div class="ph rv"><img src="assets/galerie-${i}.jpg" alt="MIXIE Foto ${i}" onerror="this.remove()"><span>Platzhalter<br>assets/galerie-${i}.jpg</span></div>`).join('');
+$('#faql').innerHTML=[['Kann ich MIXIE schon kaufen?','Noch nicht. Die Uhr ist ein Schulprojekt im Bau. Der Shop zeigt, wie ein Kauf aussehen würde, löst aber keine Bestellung aus.'],['Was bedeutet „Geplant“?','Diese Funktion oder dieses Bauteil ist vorgesehen, aber noch nicht fertig umgesetzt. Der Konfigurator ist eine Simulation.'],['Welche Technik steckt drin?','ESP32, WS2812B-LEDs, ein 1,3″-IPS-Display, ein DHT22-Sensor und drei Taster, versorgt per USB-C mit 5 V.'],['Wie lässt sich MIXIE reparieren?','Der Gehäusedeckel ist verschraubt, die Module sind per Steckkabel verbunden und einzeln tauschbar.']].map(q=>`<details><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join('');
+// ---------- Leiste, Menü, Effekte ----------
+$('#burger').onclick=()=>document.body.classList.toggle('mo');$$('#menu a,.logo,#mini').forEach(a=>a.addEventListener('click',()=>document.body.classList.remove('mo')));
+onscroll=()=>{$('#prog').style.width=scrollY/(document.body.scrollHeight-innerHeight)*100+'%'};
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('.g,.cd');if(t){const r=t.getBoundingClientRect();t.style.setProperty('--mx',e.clientX-r.left+'px');t.style.setProperty('--my',e.clientY-r.top+'px')}});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);const n=e.target.querySelectorAll('[data-n]');n.forEach(b=>{let v=0;const T=+b.dataset.n,t=setInterval(()=>{v+=Math.max(1,T/30|0);if(v>=T){v=T;clearInterval(t)}b.textContent=v},40)})}}),{threshold:.15});$$('.rv').forEach(e=>io.observe(e));
+$('#hc').innerHTML=[0,1,'c',2,3].map(i=>i=='c'?'<div class="cl"><i></i><i></i></div>':'<div class="dg">'+[0,1,2,3,4,5].map(k=>`<span style="--k:${k}"></span>`).join('')+'</div>').join('');
+const dgs=$$('#hc .dg');$('#start').onpointermove=e=>{const x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;$('#hc').style.transform=`rotateY(${x*30}deg) rotateX(${-y*20}deg)`};
+function tick(){const d=new Date(),v=[d.getHours()/10|0,d.getHours()%10,d.getMinutes()/10|0,d.getMinutes()%10];v.forEach((n,i)=>{$('#m'+i).textContent=n;[...dgs[i].children].forEach((s,k)=>s.textContent=(n+k)%10)})}tick();setInterval(tick,1000);
+const io2=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io2.unobserve(e.target)}}),{threshold:.04});$$('main>section:not(#start)').forEach(x=>{x.classList.add('rv');io2.observe(x)});
+// ---------- Warenkorb (Demo) ----------
+let CART=[];try{CART=JSON.parse(localStorage.getItem('mixie-cart'))||[]}catch(e){}
+const PR=[{id:'uhr',n:'MIXIE Uhr',p:CFG.price,d:'4 Ziffernmodule, TFT-Display, ESP32, DHT22'},{id:'psu',n:'USB-C-Netzteil 5 V',p:9.9,d:'Konzept-Zubehör'},{id:'plx',n:'Ersatz-Scheibenset',p:14.9,d:'Konzept-Zubehör, 10 Scheiben'}];
+$('#shp').innerHTML=PR.map(p=>`<div class="cd rv"><h3>${p.n}</h3><p style="color:var(--mu)">${p.d}</p><div class="pr2" style="font-size:26px">${eur(p.p)}</div><button class="g ${p.id=='uhr'?'pr':''}" style="margin-top:14px" data-add="${p.id}">In den Warenkorb</button></div>`).join('');
+function add(id,opt){const p=PR.find(x=>x.id==id),k=CART.find(c=>c.id==id&&c.o==(opt||''));k?k.q++:CART.push({id,n:p.n,p:p.p,o:opt||'',q:1});save();$('#cartb').animate([{transform:'scale(1.25)'},{transform:'none'}],300);document.body.classList.add('co')}
+$$('[data-add]').forEach(b=>b.onclick=()=>add(b.dataset.add));$$('#shp .rv').forEach(e=>io.observe(e));
+const save=()=>{try{localStorage.setItem('mixie-cart',JSON.stringify(CART))}catch(e){}drawCart()};
+function drawCart(){const n=CART.reduce((a,c)=>a+c.q,0),t=CART.reduce((a,c)=>a+c.q*c.p,0);$('#cc').textContent=n;
+ $('#ci').innerHTML=CART.length?CART.map((c,i)=>`<div class="ci"><div>${c.n}<small>${c.o}</small><div class="qty"><button class="g sm" data-q="${i}" data-d="-1">−</button>${c.q}<button class="g sm" data-q="${i}" data-d="1">+</button></div></div><div>${eur(c.p*c.q)}</div></div>`).join(''):'<p style="color:var(--mu)">Noch leer.</p>';
+ $('#tot').textContent=eur(t);$('#chk').innerHTML=CART.length?'<button class="g pr" id="go" style="justify-content:center;width:100%">Zur Kasse (Demo)</button>':'';
+ $$('[data-q]').forEach(b=>b.onclick=()=>{const c=CART[+b.dataset.q];c.q+=+b.dataset.d;if(c.q<1)CART.splice(+b.dataset.q,1);save()});
+ if($('#go'))$('#go').onclick=()=>{$('#chk').innerHTML='<input id="f1" placeholder="Name" aria-label="Name"><input id="f2" type="email" placeholder="E-Mail" aria-label="E-Mail"><textarea id="f3" rows="2" placeholder="Adresse" aria-label="Adresse"></textarea><p class="chip" style="margin:0 0 10px">Demo: keine Bestellung, keine Zahlung</p><button class="g pr" id="ok" style="justify-content:center;width:100%">Vorbestellung absenden</button>';
+  $('#ok').onclick=()=>{if(!$('#f1').value||!$('#f2').value)return $('#f1').focus();CART=[];save();$('#ci').innerHTML='<p>Danke, '+$('#f1').value.replace(/[<>&]/g,'')+'! Das war eine Demo. Es wurde nichts bestellt und nichts abgebucht.</p>';$('#chk').innerHTML='';$('#tot').textContent=''}}}
+$('#cartb').onclick=()=>document.body.classList.toggle('co');drawCart();
+// ---------- Projektarchiv (GitHub-Ordner automatisch) ----------
+const IC={pdf:'📄',pptx:'📊',ppt:'📊',docx:'📝',xlsx:'📈',png:'🖼',jpg:'🖼',mp4:'🎬'};let DOCS=[],FL='Alle';
+async function loadDocs(){const h=location.hostname,gh=h.endsWith('.github.io'),p=location.pathname.split('/')[1],o=CFG.owner||(gh?h.split('.')[0]:''),r=CFG.repo||(gh?(p&&!p.includes('.')?p:h):'');let L=null;
+ if(o&&r)try{const j=await(await fetch(`https://api.github.com/repos/${o}/${r}/contents/${CFG.folder}`)).json();if(Array.isArray(j))L=j.filter(f=>f.type=='file'&&!/^(\.|index\.json$|readme)/i.test(f.name)).map(f=>({name:f.name,size:f.size}))}catch(e){}
+ if(!L)try{L=(await(await fetch(CFG.folder+'/index.json')).json()).map(f=>typeof f=='string'?{name:f}:f)}catch(e){}
+ DOCS=(L||[]).sort((a,b)=>b.name.localeCompare(b.name==a.name?a.name:a.name,'de',{numeric:true}));drawDocs()}
+function drawDocs(){const ex=[...new Set(DOCS.map(d=>d.name.split('.').pop().toLowerCase()))],fs=['Alle',...ex];
+ $('#fl').innerHTML=fs.map(f=>`<button class="g sm ${f==FL?'on':''}" data-f="${f}">${f}</button>`).join('');$$('[data-f]').forEach(b=>b.onclick=()=>{FL=b.dataset.f;drawDocs()});
+ const L=DOCS.filter(d=>FL=='Alle'||d.name.toLowerCase().endsWith('.'+FL));
+ $('#docs').innerHTML=L.length?L.map(d=>{const e=d.name.split('.').pop().toLowerCase(),u=CFG.folder+'/'+encodeURIComponent(d.name),oo=/^pptx?$/.test(e)&&location.protocol.startsWith('http')?`<a class="g sm" target="_blank" rel="noopener" href="https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(new URL(u,location.href).href)}">Online ansehen</a>`:'';
+  return `<div class="doc cd"><div><b>${IC[e]||'📎'} ${d.name.replace(/[<>&]/g,'')}</b>${d.size?`<br><small>${(d.size/1024).toFixed(0)} KB</small>`:''}</div><div class="rw">${oo}<a class="g sm" target="_blank" rel="noopener" href="${u}">${e=='pdf'?'Ansehen':'Herunterladen'}</a></div></div>`}).join(''):'<div class="cd" style="margin-top:20px;color:var(--mu)">Noch keine Dokumente gefunden. Lege PDFs oder PPTX in den Ordner <code>dokumente/</code> im Repository. Falls die Seite nicht auf github.io läuft, trage Besitzer und Repository oben in <code>CFG</code> ein oder pflege <code>dokumente/index.json</code> (Liste der Dateinamen).</div>'}
+loadDocs();
+// ---------- 3D-Konfigurator ----------
+const PL=10,TY=31.2,ZC=-28,PY=TY+3;
+const PRE=[['Warmweiß','#ffb86b'],['Kaltweiß','#dfeaff'],['Orange','#ff7a1a'],['Rot','#ff2a2a'],['Blau','#2a5bff'],['Cyan','#22e0ff'],['Türkis','#1de9b6'],['Grün','#3dff5a'],['Violett','#9b5cff'],['Pink','#ff4fa8']];
+const PD=['Home','Wetter','Raumklima','Kalender','Timer','Stoppuhr','System'];
+const S={mode:'sys',t:Date.now(),speed:1,pause:false,prog:0,col:'#ffb86b',br:.9,fx:'steady',wood:'oak',exp:0,lid:0,lab:false,rot:false,slot:0,rl:.7,tm:{set:300,rem:300,run:false},sw:{ms:0,run:false},wx:{st:'load'}};
+const INFO={esp:['ESP32','Das Gehirn: steuert LEDs und Display, holt Zeit und Wetter per WLAN.','Geplant'],led:['WS2812B','Adressierbare LEDs beleuchten die Ziffern einzeln.','Geplant'],dht:['DHT22','Misst Temperatur und Luftfeuchte im Raum.','Geplant'],tft:['TFT-Display 1,3″','IPS-Display für Menü und Zusatzinfos, in der Oberseite eingelassen.','Geplant · Inhalte simuliert'],plex:['Plexiglasscheiben','40×40×2 mm, je Ziffer ein Stapel mit 0–9.','Geplant'],pla:['PLA-Gehäuse','3D-gedruckt, mit Holz-Klebefolie.','In Konstruktion'],btn:['Kurzhubtaster DTS-63K','Drei Taster mit Metallring. Klick dich durchs Menü.','Geplant · Funktion simuliert'],sw:['Taster-Schalter','Der eigentliche Kontakt unter der Kappe.','Geplant'],usb:['USB-C-Buchse','Frontseitiger Anschluss für 5 V Strom.','Geplant'],lid:['Gehäusedeckel','Verschraubt und abnehmbar.','In Konstruktion'],colon:['Doppelpunkt','Transparenter Träger mit zwei Lichtpunkten.','Design'],wire:['Jumperkabel','Dupont-Verbindungen zwischen den Modulen.','Darstellung schematisch']};
+const wrap=$('#vwc'),R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;wrap.prepend(R.domElement);
+const cv=R.domElement;cv.tabIndex=0;cv.setAttribute('aria-label','3D-Modell der MIXIE Uhr');
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,1,2500),amb=new THREE.AmbientLight(0xffffff,.4),dl=new THREE.DirectionalLight(0xfff0dd,.9);dl.position.set(120,260,200);sc.add(amb,dl);
+// Studio-Umgebung für Reflexionen
+{const pm=new THREE.PMREMGenerator(R),es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(50,16,8),new THREE.MeshBasicMaterial({color:0x14243f,side:THREE.BackSide})));
+ [[0,30,20,40,2,25],[-35,10,0,2,25,30],[35,5,10,2,20,30]].forEach(a=>{const m=new THREE.Mesh(new THREE.BoxGeometry(a[3],a[4],a[5]),new THREE.MeshBasicMaterial({color:0xffffff}));m.position.set(a[0],a[1],a[2]);es.add(m)});sc.environment=pm.fromScene(es,.04).texture}
+const pk=[],tag=(m,i,b)=>{m.userData.info=i;if(b!==undefined)m.userData.btn=b;pk.push(m);return m};
+const box=(w,h,d,c,x,y,z,o)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o)));m.position.set(x,y,z);return m};
+const G=()=>{const g=new THREE.Group();sc.add(g);return g},gRing=G(),gTop=G(),gMod=G(),gDisp=G(),gBtn=G(),gSw=G(),gEl=G(),gLid=G();
+const GR=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const spr=s=>{const p=new THREE.Sprite(new THREE.SpriteMaterial({map:GR,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));p.scale.set(s,s,1);gMod.add(p);return p};
+const sh=new THREE.Mesh(new THREE.PlaneGeometry(360,240).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:GR,color:0,transparent:true,opacity:.6,depthWrite:false}));sh.position.y=-4.9;sc.add(sh);
+// Holz: nahtlose Maserung, Box-Projektion der UVs (keine Verzerrung mehr)
+const WD={oak:['#a8743f','#5e3b1c'],wal:['#5a3a24','#24150c'],map:['#e2c28f','#b48650'],blk:['#2a2623','#0c0a09']};
+function wood(){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),W=WD[S.wood];g.fillStyle=W[0];g.fillRect(0,0,512,512);g.strokeStyle=W[1];
+ for(let i=0;i<150;i++){g.globalAlpha=.05+Math.random()*.2;g.lineWidth=.6+Math.random()*2.2;const y0=Math.random()*512,a=3+Math.random()*9,k=1+(Math.random()*3|0),ph=Math.random()*6.3;
+  for(const o of[-512,0,512]){g.beginPath();for(let x=0;x<=512;x+=8)g.lineTo(x,y0+o+a*Math.sin(6.2832*k*x/512+ph));g.stroke()}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t}
+const WM=new THREE.MeshPhysicalMaterial({map:wood(),roughness:.5,clearcoat:.35,clearcoatRoughness:.35});
+function bUV(g,s){const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));let a,b;if(ay>=ax&&ay>=az){a=x;b=z}else if(ax>=az){a=z;b=y}else{a=x;b=y}u[i*2]=a*s;u[i*2+1]=b*s}g.setAttribute('uv',new THREE.BufferAttribute(u,2));return g}
+function rr(w,d,r){const s=new THREE.Shape(),x=-w/2,y=-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+function rect(w,d,cx,cy){const p=new THREE.Path();p.moveTo(cx-w/2,cy-d/2);p.lineTo(cx+w/2,cy-d/2);p.lineTo(cx+w/2,cy+d/2);p.lineTo(cx-w/2,cy+d/2);p.closePath();return p}
+const ex=(s,dp,b)=>bUV(new THREE.ExtrudeGeometry(s,{depth:dp,bevelSize:b||1.2,bevelThickness:b||1.2,bevelSegments:3,curveSegments:8}).rotateX(-Math.PI/2),1/90);
+const s1=rr(200,100,8);s1.holes.push(rect(192,92,0,0));gRing.add(tag(new THREE.Mesh(ex(s1,26),WM),'pla'));
+const s2=rr(200,100,8);s2.holes.push(rect(34,34,0,-18));const topM=tag(new THREE.Mesh(ex(s2,4),WM),'pla');topM.position.y=26;gTop.add(topM);
+const BR=new THREE.MeshStandardMaterial({color:0xc9a24a,metalness:1,roughness:.28}),STEEL=new THREE.MeshStandardMaterial({color:0xc8ccd2,metalness:1,roughness:.35}),BLK=new THREE.MeshStandardMaterial({color:0x121316,roughness:.4});
+// Display: Platine, Bezel, Glas, Pinleiste
+const dc=document.createElement('canvas');dc.width=dc.height=240;const dg=dc.getContext('2d'),dtex=new THREE.CanvasTexture(dc);dtex.encoding=THREE.sRGBEncoding;
+gDisp.add(tag(box(38,1.6,38,0x0e2a4a,0,25.4,18),'tft'),tag(box(24,2.4,2.6,0x111111,0,23.6,34.5),'tft'));
+const bz=new THREE.ExtrudeGeometry((()=>{const s=rr(33.4,33.4,2);s.holes.push(rect(30.4,30.4,0,0));return s})(),{depth:.8,bevelEnabled:false}).rotateX(-Math.PI/2);const bzm=new THREE.Mesh(bz,BLK);bzm.position.set(0,27.3,18);gDisp.add(bzm);
+const scr=tag(new THREE.Mesh(new THREE.PlaneGeometry(30,30).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:dtex})),'tft');scr.position.set(0,27.4,18);gDisp.add(scr);
+const gl=new THREE.Mesh(new THREE.PlaneGeometry(30.4,30.4).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.08,roughness:.05,metalness:.2}));gl.position.set(0,27.9,18);gDisp.add(gl);
+// Taster: Messingring, schwarze Kappe (gedreht gedrehte Lathe), darunter Metallschalter mit Beinen
+const capG=new THREE.LatheGeometry([[0,0],[3.9,0],[4.3,.6],[4.3,2.2],[3.8,2.9],[2.6,3.15],[0,3.15]].map(a=>new THREE.Vector2(a[0],a[1])),36),ringG=new THREE.LatheGeometry([[4.4,0],[5.9,0],[5.9,1],[5.3,1.3],[4.4,1.3]].map(a=>new THREE.Vector2(a[0],a[1])),36);
+[[-40,18,0,'‹'],[0,43,1,'OK'],[40,18,2,'›']].forEach(([x,z,i,t])=>{
+ const m=tag(new THREE.Mesh(capG,BLK),'btn',i);m.position.set(x,TY-.2,z);m.userData.y0=m.position.y;gBtn.add(m);
+ const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#bbb';g.font='bold 30px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,34);
+ const l=new THREE.Mesh(new THREE.PlaneGeometry(5,5).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));l.position.y=3.2;m.add(l);
+ const r=new THREE.Mesh(ringG,BR);r.position.set(x,TY-.3,z);gBtn.add(r);
+ gSw.add(tag(box(6.2,3.2,6.2,0xc8ccd2,x,22.6,z,{metalness:1,roughness:.35}),'sw'),box(3.4,2.4,3.4,0x111111,x,25,z));
+ [[-2.4,-2.6],[2.4,-2.6],[-2.4,2.6],[2.4,2.6]].forEach(p=>gSw.add(box(.6,2.4,.6,0xd9dde2,x+p[0],20.6,z+p[1],{metalness:1,roughness:.3})))});
+// Ziffernmodule
+const DT=[...Array(10).keys()].map(n=>{const c=document.createElement('canvas');c.width=128;c.height=160;const g=c.getContext('2d');g.fillStyle='#fff';g.font='bold 140px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n,64,86);return new THREE.CanvasTexture(c)});
+const GM=new THREE.MeshStandardMaterial({color:0xcfeaff,transparent:true,opacity:.1,roughness:.08,depthWrite:false,envMapIntensity:1.6});
+const XS=[-77,-35,35,77],PP=[];
+XS.forEach(x=>{gMod.add(tag(box(40,3,34,0x2a2a2a,x,TY+1.5,ZC,{metalness:.6,roughness:.4}),'led'));
+ for(let i=-1;i<2;i++)gMod.add(box(5,1.2,5,0xf2f2ee,x+i*11,TY+3.3,ZC+13));
+ const pl=[];for(let k=0;k<PL;k++){const z=ZC+(k-(PL-1)/2)*3,p=tag(new THREE.Mesh(new THREE.BoxGeometry(40,40,2),GM),'plex');p.position.set(x,PY+20,z);
+  const dm=new THREE.MeshBasicMaterial({map:DT[k%10],color:0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}),d=new THREE.Mesh(new THREE.PlaneGeometry(27,34),dm);d.position.set(x,PY+20,z+1.05);gMod.add(p,d);pl.push({m:dm,c:0,z,dig:k})}
+ const lt=new THREE.PointLight(0xffffff,1,170);gMod.add(lt);PP.push({x,pl,sp:spr(70),lt,gz:ZC})});
+gMod.add(tag(box(10,40,2,0xcfeaff,0,PY+20,ZC,{transparent:true,opacity:.14,roughness:.1,depthWrite:false}),'colon'));
+const DOT=[1,-1].map(s=>{const m=new THREE.Mesh(new THREE.SphereGeometry(2.4,16,12),new THREE.MeshBasicMaterial());m.position.set(0,PY+20+s*7,ZC);gMod.add(m);const sp=spr(26);sp.position.copy(m.position);return{m,sp}});
+// Elektronik: ESP32-Devkit mit Pinleisten, DHT22, USB-C-Platine
+const hd=(x,z)=>box(40,2.6,2.6,0x151515,x,8.6,z);
+gEl.add(tag(box(52,1.6,28,0x1a2f55,-45,6,-22),'esp'),tag(box(16,2.6,16,0xb8bcc2,-40,8.2,-22,{metalness:.8,roughness:.3}),'esp'),tag(box(14,.5,9,0xd9b25a,-66,7,-22,{metalness:.8}),'esp'),hd(-45,-11),hd(-45,-33),
+ box(14,5,12,0x777777,-24,8,-22,{metalness:.8}),tag(box(16,6,6,0x222222,62,3,-28),'dht'),tag(box(15,9,20,0xe9e9e6,62,10.5,-28),'dht'),
+ tag(box(16,1.6,12,0x7a1d1d,0,7.4,44.5),'usb'),tag(box(9.2,3.4,7,0xc8ccd2,0,9.6,45,{metalness:1,roughness:.3}),'usb'));
+// Jumperkabel (Dupont): leben zwischen zwei Gruppen und folgen der Explosionsansicht
+const WR=[],cm=new THREE.MeshStandardMaterial({color:0x151515,roughness:.5});
+function wire(ga,pa,gb,pb,col,sa,sb){const g=new THREE.Group(),tube=tag(new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:col,roughness:.45})),'wire'),c1=new THREE.Mesh(new THREE.BoxGeometry(2.6,7,2.6),cm),c2=c1.clone();g.add(tube,c1,c2);sc.add(g);WR.push({ga,pa:new THREE.Vector3(...pa),gb,pb:new THREE.Vector3(...pb),sa,sb,tube,c1,c2})}
+const CW=[0x222222,0xe02424,0xf2d21b,0x22b24a,0xf08a1b,0x9b4cff,0x2fb8ff,0xf2f2f2];
+CW.forEach((c,i)=>wire(gDisp,[-9.8+i*2.8,24.6,34.5],gEl,[-66+i*2.8,9.9,-11],c,-1,1));
+[0xe02424,0x22b24a,0x222222].forEach((c,i)=>{wire(gEl,[59+i*3,7.5,-18],gEl,[-52+i*3,9.9,-33],c,-1,1);wire(gMod,[-80+i*3,TY,-43],gEl,[-64+i*3,9.9,-33],[0xe02424,0xf2d21b,0x222222][i],-1,1);wire(gSw,[[-40,0,40][i],20,[18,43,18][i]],gEl,[-40+i*3,9.9,-11],[0x2fb8ff,0xf08a1b,0x9b4cff][i],-1,1)});
+[0xe02424,0x222222].forEach((c,i)=>wire(gEl,[-3+i*6,6.4,42],gEl,[-28+i*3,9.9,-33],c,-1,1));
+function rebuild(){WR.forEach(w=>{const A=w.pa.clone().add(w.ga.position),B=w.pb.clone().add(w.gb.position),a1=A.clone().add(new THREE.Vector3(0,w.sa*8,0)),b1=B.clone().add(new THREE.Vector3(0,w.sb*8,0));
+ w.c1.position.set(A.x,A.y+w.sa*3.5,A.z);w.c2.position.set(B.x,B.y+w.sb*3.5,B.z);const mid=a1.clone().lerp(b1,.5);mid.y-=5+a1.distanceTo(b1)*.1;
+ w.tube.geometry.dispose();w.tube.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a1,a1.clone().lerp(mid,.5),mid,mid.clone().lerp(b1,.5),b1]),28,.55,6)})}
+// Deckel + USB-C-Öffnung vorne
+const lid=tag(new THREE.Mesh(ex(rr(192,92,6),2.4),new THREE.MeshStandardMaterial({color:0x202225,roughness:.7})),'lid');lid.position.y=-3.5;gLid.add(lid);
+[-88,-44,0,44,88].forEach(x=>[-40,40].forEach(z=>{const s=tag(new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,1.2,16),STEEL),'lid');s.position.set(x,-5.3,z);gLid.add(s)}));
+{const rs=rr(10.4,4.2,2);rs.holes.push((()=>{const p=new THREE.Path(),w=4.6,h=1.4,r=1.3;p.moveTo(-w+r,-h);p.lineTo(w-r,-h);p.quadraticCurveTo(w,-h,w,-h+r);p.lineTo(w,h-r);p.quadraticCurveTo(w,h,w-r,h);p.lineTo(-w+r,h);p.quadraticCurveTo(-w,h,-w,h-r);p.lineTo(-w,-h+r);p.quadraticCurveTo(-w,-h,-w+r,-h);return p})());
+ const rim=tag(new THREE.Mesh(new THREE.ExtrudeGeometry(rs,{depth:.8,bevelEnabled:false}),STEEL),'usb');rim.position.set(0,13,51.2);gRing.add(rim);
+ const sl=box(9,2.8,.2,0x050505,0,13,51.25);gRing.add(sl);gRing.add(tag(box(6.4,.9,.5,0x2b2b2b,0,13,51.45,{metalness:.6}),'usb'))}
+const EX=[[gTop,16],[gMod,88],[gDisp,52],[gBtn,70],[gSw,32],[gEl,-42]],E={e:0,l:0,w:-1};
+// Beschriftungen für die Explosionsansicht
+const LB=[['Ziffernscheiben',gMod,[77,PY+42,ZC]],['TFT-Display',gDisp,[15,28,18]],['Taster DTS-63K',gBtn,[40,TY+3,18]],['Gehäuseplatte',gTop,[92,31,40]],['ESP32',gEl,[-45,9,-22]],['DHT22',gEl,[62,15,-28]],['USB-C',gEl,[0,11,46]],['Deckel',gLid,[88,-6,40]]].map(a=>{const d=document.createElement('div');d.className='lb';d.textContent=a[0];wrap.append(d);return{d,g:a[1],p:new THREE.Vector3(...a[2])}});
+// Kamera
+const VW={front:{th:.35,ph:1,r:330},top:{th:0,ph:.2,r:300},bottom:{th:.35,ph:2.6,r:330},usb:{th:.1,ph:1.45,r:240}},V={th:.35,ph:1,r:330,tx:0,ty:32},C=Object.assign({},V);
+function view(n){Object.assign(V,VW[n],{tx:0,ty:32});S.lid=n=='bottom'?1:0}
+const P=new Map;let moved=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);moved=0;S.rot=false;$('#rot').classList.remove('on')};
+cv.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];
+ if(P.size==2){const o=[...P.entries()].find(([k])=>k!=e.pointerId)[1];V.r=cl(V.r*Math.hypot(p[0]-o[0],p[1]-o[1])/Math.hypot(e.clientX-o[0],e.clientY-o[1]),110,700)}
+ else if(e.shiftKey||e.buttons&2){V.tx=cl(V.tx-dx*.3,-120,120);V.ty=cl(V.ty+dy*.3,-60,120)}else{V.th-=dx*.008;V.ph=cl(V.ph-dy*.008,.1,3.04)}
+ moved+=Math.abs(dx)+Math.abs(dy);p[0]=e.clientX;p[1]=e.clientY};
+cv.onpointerup=e=>{if(P.delete(e.pointerId)&&moved<6)pick(e)};cv.onpointercancel=e=>P.delete(e.pointerId);
+cv.onwheel=e=>{if(document.activeElement!==cv)return;e.preventDefault();V.r=cl(V.r*(1+e.deltaY*.001),110,700)};cv.oncontextmenu=e=>e.preventDefault();
+const RC=new THREE.Raycaster();
+function pick(e){const r=cv.getBoundingClientRect();RC.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height*2-1)},cam);const h=RC.intersectObjects(pk,false)[0],f=$('#info');if(!h){f.style.display='none';return}
+ const u=h.object.userData;if(u.btn!==undefined)press(u.btn);const i=INFO[u.info];f.innerHTML='<b>'+i[0]+'</b><small>'+i[2]+'</small><p style="margin:6px 0 0">'+i[1]+'</p>';f.style.display='block'}
+$('#info').onclick=e=>e.currentTarget.style.display='none';
+new ResizeObserver(()=>{const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(wrap);
+// Taster & Display
+let AC;function click(){try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=1300;g.gain.value=.04;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.025)}catch(e){}}
+function press(i){const m=gBtn.children.find(c=>c.userData.btn===i);if(m)m.position.y=m.userData.y0-1.7;click();const p=S.prog;
+ if(i==0)S.prog=(p+PD.length-1)%PD.length;else if(i==2)S.prog=(p+1)%PD.length;else if(p==4){if(!S.tm.rem)S.tm.rem=S.tm.set;S.tm.run=!S.tm.run}else if(p==5)S.sw.run=!S.sw.run;else if(p==1)loadWx();else S.prog=0}
+const WX=c=>c==0?'Klar':c<4?'Wolkig':c<50?'Nebel':c<70?'Regen':c<80?'Schnee':c<95?'Schauer':'Gewitter';
+async function loadWx(){S.wx={st:'load'};const ac=new AbortController();setTimeout(()=>ac.abort(),6000);
+ try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=52.69&longitude=7.29&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=precipitation_probability&forecast_days=1&timezone=auto',{signal:ac.signal});if(!r.ok)throw 0;const j=await r.json(),c=j.current;S.wx={st:'live',t:c.temperature_2m,h:c.relative_humidity_2m,w:c.wind_speed_10m,c:c.weather_code,p:j.hourly.precipitation_probability[new Date().getHours()]}}
+ catch(e){S.wx={st:'demo',t:6.4,h:82,w:14,c:61,p:40}}}
+function drawDisp(){const d=new Date(S.t),g=dg,w=S.wx,p=S.prog,L=[],dd=o=>d.toLocaleDateString('de-DE',o),T=Math.ceil(S.tm.rem),ms=S.sw.ms;
+ if(p==0)L.push([two(d.getHours())+':'+two(d.getMinutes())+':'+two(d.getSeconds()),42,'#fff'],[dd({weekday:'long',day:'numeric',month:'long'}),15,'#9fe'],['WLAN: verbunden (Demo)',14,'#8a9'],[S.mode=='sys'?'Systemzeit':'Simulation x'+S.speed+(S.pause?' (Pause)':''),14,'#fb6']);
+ else if(p==1){L.push([w.st=='live'?'LIVE · Open-Meteo':w.st=='load'?'lädt …':'DEMO-DATEN (offline)',13,w.st=='live'?'#7f7':'#fb6']);if(w.st!='load')L.push([w.t.toFixed(1)+' °C',44,'#fff'],[WX(w.c),20,'#9fe'],['Regen '+w.p+' % · Wind '+w.w+' km/h',14],['Feuchte '+w.h+' %',14])}
+ else if(p==2)L.push([(22.5+Math.sin(S.t/60000)).toFixed(1)+' °C',44,'#fff'],['rel. Feuchte 45 %',20,'#9fe'],['DHT22: Demo-Wert',14,'#fb6'],['keine echte Messung',14,'#fb6']);
+ else if(p==3)L.push([dd({weekday:'long'}),28,'#fff'],[dd({day:'numeric',month:'long'}),22,'#9fe'],[String(d.getFullYear()),30,'#fff']);
+ else if(p==4)L.push([two(T/60|0)+':'+two(T%60),48,'#fff'],[T==0?'abgelaufen!':S.tm.run?'läuft':'pausiert',18,'#9fe'],['OK = Start/Pause',14,'#fb6']);
+ else if(p==5)L.push([two(ms/60000|0)+':'+two(ms/1000%60|0)+'.'+two(ms/10%100|0),40,'#fff'],[S.sw.run?'läuft':'gestoppt',18,'#9fe'],['OK = Start/Pause',14,'#fb6']);
+ else L.push(['MCU: ESP32',17],['Display: 1,3″ IPS TFT',15],['LEDs: WS2812B',17],['FW: v0.1 (Simulation)',15],['Status: Prototyp',15,'#fb6']);
+ g.fillStyle='#061018';g.fillRect(0,0,240,240);g.fillStyle='#10303a';g.fillRect(0,0,240,28);g.font='bold 14px monospace';g.fillStyle='#9fe';g.textAlign='left';g.fillText(PD[p],8,19);g.textAlign='right';g.fillText((p+1)+'/'+PD.length,232,19);
+ g.textAlign='center';let y=40;L.forEach(([t,s,c])=>{g.fillStyle=c||'#ccc';g.font=s+'px monospace';g.fillText(t,120,y+s*.85);y+=s+9});dtex.needsUpdate=true}
+// Hauptschleife
+const LC=new THREE.Color(),PJ=new THREE.Vector3();let last=performance.now(),ld=0,lu=0,vis=true;
+new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(wrap);
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(now-last,100);last=now;if(!vis)return;let sd=0;
+ if(S.mode=='sys'){const n=Date.now();sd=Math.min(Math.max(n-S.t,0),200);S.t=n}else if(!S.pause){sd=dt*S.speed;S.t+=sd}
+ if(S.tm.run){S.tm.rem=Math.max(0,S.tm.rem-sd/1000);if(!S.tm.rem)S.tm.run=false}if(S.sw.run)S.sw.ms+=sd;if(S.slot>0)S.slot-=dt;
+ const d=new Date(S.t),H=d.getHours(),M=d.getMinutes(),se=d.getSeconds()+d.getMilliseconds()/1000;let dg4=[H/10|0,H%10,M/10|0,M%10];if(S.slot>0)dg4=dg4.map((v,i)=>(now/70+i*3|0)%10);
+ if(S.fx=='cycle')LC.setHSL(now/15000%1,1,.58);else if(S.fx=='night')LC.set('#ff8a3d');else LC.set(S.col);
+ const I=S.br*(S.fx=='pulse'?.7+.3*Math.sin(now/450):1)*(S.fx=='night'?.3:1),k=1-Math.exp(-dt/(S.slot>0?40:120));
+ amb.intensity=.1+.5*S.rl;dl.intensity=1.1*S.rl;WM.envMapIntensity=GM.envMapIntensity=.2+S.rl;
+ PP.forEach((o,m)=>{let tz=o.gz;o.pl.forEach(p=>{const on=p.dig==dg4[m];p.c+=((on?1:0)-p.c)*k;if(on)tz=p.z;p.m.color.copy(LC);p.m.opacity=(.03+.97*p.c)*I});
+  o.gz+=(tz-o.gz)*k;o.sp.position.set(o.x,PY+20,o.gz+4);o.sp.material.color.copy(LC);o.sp.material.opacity=.5*I;o.lt.position.set(o.x,PY+22,o.gz+14);o.lt.color.copy(LC);o.lt.intensity=1.1*I});
+ const cp=.6+.4*Math.sin(se*6.283);DOT.forEach(q=>{q.m.material.color.copy(LC).multiplyScalar(I*cp);q.sp.material.color.copy(LC);q.sp.material.opacity=.45*I*cp});
+ E.e+=(S.exp-E.e)*k;E.l+=(Math.max(S.exp,S.lid)-E.l)*k;EX.forEach(([g,y])=>g.position.y=y*E.e);gLid.position.y=-90*E.l;
+ if(Math.abs(E.e-E.w)>.002){rebuild();E.w=E.e}
+ gBtn.children.forEach(m=>{if(m.userData.y0!==undefined)m.position.y+=(m.userData.y0-m.position.y)*.25});
+ if(S.rot&&!P.size)V.th+=dt*.0004;for(const q of['th','ph','r','tx','ty'])C[q]+=(V[q]-C[q])*(1-Math.exp(-dt/150));
+ const r=C.r*Math.max(1,1.1/cam.aspect)*(1+.55*E.e);cam.position.set(C.tx+r*Math.sin(C.ph)*Math.sin(C.th),C.ty+r*Math.cos(C.ph),r*Math.sin(C.ph)*Math.cos(C.th));cam.lookAt(C.tx,C.ty,0);
+ R.render(sc,cam);
+ const sl=S.lab||E.e>.35;LB.forEach(b=>{b.d.style.opacity=sl?1:0;if(sl){PJ.copy(b.p).add(b.g.position).project(cam);b.d.style.left=(PJ.x*.5+.5)*wrap.clientWidth+'px';b.d.style.top=(-PJ.y*.5+.5)*wrap.clientHeight+'px'}});
+ if(now-ld>120){ld=now;drawDisp()}
+ if(now-lu>250){lu=now;$('#clk').textContent=two(H)+':'+two(M)+':'+two(Math.floor(se));$('#md').textContent=S.mode=='sys'?'Systemzeit (live)':'Simulation ×'+S.speed+(S.pause?' · pausiert':'');$('#pp').textContent=S.mode=='man'&&S.pause?'Weiter':'Pause';$('#pg').textContent=(S.prog+1)+'/'+PD.length+' · '+PD[S.prog]}}
+// Bedienfeld
+const setCol=c=>{S.col=c;S.fx='steady';$('#fx').value='steady'},tg=(id,k)=>{$('#'+id).onclick=()=>{S[k]=!S[k];$('#'+id).classList.toggle('on',S[k])}};
+$('#sys').onclick=()=>{S.mode='sys';S.speed=1;S.pause=false};$('#pp').onclick=()=>{S.mode='man';S.pause=!S.pause};
+$$('[data-s]').forEach(b=>b.onclick=()=>{S.mode='man';S.speed=+b.dataset.s;S.pause=false});$$('[data-b]').forEach(b=>b.onclick=()=>press(+b.dataset.b));$$('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
+$('#tset').onclick=()=>{const v=$('#tin').value;if(!v)return;const[a,b]=v.split(':'),d=new Date(S.t);d.setHours(+a,+b,0,0);S.mode='man';S.t=d.getTime()};
+PRE.forEach(([n,c])=>{const b=document.createElement('button');b.className='g sw';b.title=n;b.setAttribute('aria-label',n);b.style.background=c;b.onclick=()=>setCol(c);$('#sw').prepend(b)});
+$('#cp').oninput=e=>setCol(e.target.value);$('#br').oninput=e=>S.br=e.target.value/100;$('#fx').onchange=e=>S.fx=e.target.value;$('#rl').oninput=e=>S.rl=e.target.value/100;
+$('#wd').onchange=e=>{S.wood=e.target.value;WM.map=wood();WM.needsUpdate=true};$('#ex').oninput=e=>S.exp=e.target.value/100;
+$('#lid').onclick=()=>S.lid=S.lid?0:1;tg('lab','lab');tg('rot','rot');$('#slot').onclick=()=>S.slot=1600;
+$('#shot').onclick=()=>{R.render(sc,cam);const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download='mixie.png';a.click()};
+$('#tm').onclick=()=>{S.tm.set=+$('#tmm').value*60;S.tm.rem=S.tm.set;S.tm.run=false};$('#rs').onclick=()=>{S.tm.rem=S.tm.set;S.tm.run=false;S.sw.ms=0;S.sw.run=false};
+$('#buy').onclick=()=>add('uhr',$('#wd').selectedOptions[0].text+' · LED '+(PRE.find(p=>p[1]==S.col)||['eigene'])[0]);
+loadWx();requestAnimationFrame(loop);
+</script></body></html>
